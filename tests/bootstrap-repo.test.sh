@@ -15,7 +15,6 @@ case "$*" in
   *"--input -"*) n=$(wc -l < "$STUB_LOG"); cat > "$STUB_BODIES/$n.json" ;;
 esac
 case "$*" in
-  "api users/"*) echo 4242 ;;
   "api repos/o/r/rulesets -q"*) [ -n "${STUB_EXISTING_RULESET:-}" ] && echo "$STUB_EXISTING_RULESET" ;;
 esac
 case "$*" in *private-vulnerability-reporting*) [ -n "${STUB_FAIL_PVR:-}" ] && exit 1 ;; esac
@@ -36,16 +35,14 @@ grep -q 'secret_scanning_push_protection\]\[status\]=enabled' "$STUB_LOG" && ok 
 grep -q 'vulnerability-alerts' "$STUB_LOG" && ok "Dependabot alerts enabled" || bad "Dependabot alerts"
 grep -q 'default_workflow_permissions=read' "$STUB_LOG" && ok "read-only workflow token" || bad "workflow token"
 grep -q 'approval_policy=all_external_contributors' "$STUB_LOG" && ok "fork PR approval" || bad "fork approval"
-env_body="$(body_of reviewers)"
-[ "$(echo "$env_body" | jq -r '.reviewers[0].id')" = 4242 ] && ok "agent environment has the owner as reviewer" || bad "environment reviewer"
 rs="$(body_of protect-main)"
 [ "$(echo "$rs" | jq -r '.name')" = protect-main ] && ok "ruleset created" || bad "ruleset body"
 echo "$rs" | jq -e '[.rules[].type] | contains(["deletion","non_fast_forward","pull_request","required_status_checks"])' >/dev/null && ok "ruleset blocks deletion and force-push, requires PR and checks" || bad "ruleset rules"
 [ "$(echo "$rs" | jq -c '[.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context]')" = '["test","Gitleaks"]' ] && ok "default required checks" || bad "default checks"
 [ "$(echo "$rs" | jq -r '.bypass_actors | length')" = 0 ] && ok "no bypass actors" || bad "bypass actors"
-bad_calls="$(grep -vE 'repos/o/r|users/o' "$STUB_LOG" || true)"
+bad_calls="$(grep -v 'repos/o/r' "$STUB_LOG" || true)"
 [ -z "$bad_calls" ] && ok "only the named repo is touched" || bad "unexpected calls: $bad_calls"
-echo "$out" | grep -q "CLAUDE_CODE_OAUTH_TOKEN" && ok "token is left to the user" || bad "next steps missing"
+echo "$out" | grep -q "Still to do by hand" && ok "next steps listed" || bad "next steps missing"
 ! grep -q "secret set" "$STUB_LOG" && ok "no secret is ever set" || bad "a secret was set"
 
 reset; "$root/scripts/bootstrap-repo.sh" o/r ci build >/dev/null 2>&1

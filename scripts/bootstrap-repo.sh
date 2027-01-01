@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Applies the standard GitHub settings to a repository created from this
 # template: secret scanning with push protection, Dependabot alerts, private
-# vulnerability reporting, read-only workflow tokens, fork PR approval, the
-# `agent` environment (you as the only reviewer) and a protect-main ruleset.
+# vulnerability reporting, read-only workflow tokens, fork PR approval and a
+# protect-main ruleset.
 # Run it once, as the repo owner. Safe to re-run.
 #
 #   scripts/bootstrap-repo.sh <owner/repo> [required-check ...]
@@ -11,14 +11,13 @@
 # Required checks default to "test" and "Gitleaks" (the job names in ci.yml and
 # secret-scan.yml). Pass your own to replace them. Environments and rulesets need
 # a public repo or a plan that supports them; unsupported steps are reported and
-# skipped. Secrets (CLAUDE_CODE_OAUTH_TOKEN) are never set here.
+# skipped. Secrets are never set here.
 set -euo pipefail
 
 repo="${1:?usage: scripts/bootstrap-repo.sh <owner/repo> [required-check ...]}"
 shift
 checks=("$@")
 [ "${#checks[@]}" -gt 0 ] || checks=(test Gitleaks)
-owner="${repo%%/*}"
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 if [ "${DRY_RUN:-0}" = "1" ]; then
@@ -45,13 +44,6 @@ step "read-only workflow token, no PR approval by workflows" \
 step "approval required for workflows from outside contributors" \
   gh api -X PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" \
     -f approval_policy=all_external_contributors
-
-if [ "${DRY_RUN:-0}" = "1" ]; then owner_id=0; else owner_id="$(gh api "users/$owner" -q .id)"; fi
-
-jq -n --argjson id "$owner_id" \
-  '{reviewers:[{type:"User",id:$id}],prevent_self_review:false,deployment_branch_policy:null}' |
-  step "agent environment, $owner as required reviewer" \
-    gh api -X PUT "repos/$repo/environments/agent" --input -
 
 # Same ruleset as the other repos: pull request required (no approval count, so
 # you can merge your own), conversations resolved, required checks, and no
@@ -82,7 +74,5 @@ fi
 cat <<NEXT
 
 Still to do by hand:
-  - gh secret set CLAUDE_CODE_OAUTH_TOKEN --env agent -R $repo   (only if you use the agent)
-  - install the Renovate app on the repo
   - replace OWNER/REPO in SECURITY.md, then follow SETUP.md
 NEXT

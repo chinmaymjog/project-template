@@ -45,7 +45,7 @@ jobs:
       DENYLIST_REGEX: ${{ secrets.DENYLIST_REGEX }}
 ```
 
-Pin the SHA of the template's `main`; Renovate keeps it current.
+Pin the SHA of the template's `main`; update it by hand when the template changes.
 
 ## Tests
 
